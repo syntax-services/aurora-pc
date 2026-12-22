@@ -8,12 +8,12 @@ the machine polls Victor's existing relay outbound over HTTPS and executes
 queued commands with real mouse/keyboard input.
 
 ## How it fits what already exists
-- Relay: `https://phone-relay-pink.vercel.app` (phone-agent/relay), unchanged.
+- Relay: `https://phone-relay-pink.vercel.app/api/v3` (phone-agent/relay), unchanged.
 - The VPS enrolls as one more device, display name **Aurora PC**, with its
   own device token (per-device identity, lib/device-identity.js). Revoke
   any time from the relay devices route; phones unaffected.
 - Muse queues with the master token:
-  `POST /api/command {"type":"pc_click","device":"Aurora PC","force":true,"x":500,"y":300}`
+  `POST /api/v3/command {"type":"pc_click","device":"Aurora PC","force":true,"x":500,"y":300}`
   `force:true` is required — pc_* types are not in the relay passive set,
   so the Denver-sleep pacer would otherwise hold them at night.
 - Screenshot comes back through the existing frame route

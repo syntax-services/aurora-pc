@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Aurora PC agent: lets Muse use any app on Victor's Windows VPS.
 
-Polls the existing Aurora phone relay (phone-relay-pink.vercel.app) as an
-enrolled device named "Aurora PC", same protocol as the phones:
-  POST /api/devices/enroll   (bootstrap token, once)
-  POST /api/device/poll      (long-poll, wait_ms)
-  POST /api/device/result    (command results)
-  POST /api/device/frame     (screenshot JPEG bytes)
+Polls the existing Aurora phone relay v3 as an enrolled device named
+"Aurora PC". Base is https://phone-relay-pink.vercel.app/api/v3, the same
+v3 queue Muse posts commands to (phones reach it via the /v3 rewrite of
+their hardcoded /device/poll; polling bare /device/poll lands on
+the old v2 queue, where pc_* commands queued on v3 never arrive):
+  POST /api/v3/devices/enroll  (bootstrap token, once)
+  POST /api/v3/device/poll     (long-poll, wait_ms)
+  POST /api/v3/device/results  (command results)
+  POST /api/v3/device/frame    (screenshot JPEG bytes)
 Muse queues work with the master token:
-  POST /api/command {type:"pc_click", device:"Aurora PC", force:true, x:.., y:..}
+  POST /api/v3/command {type:"pc_click", device:"Aurora PC", force:true, x:.., y:..}
 force:true matters: pc_* types are not in the relay passive set, so without
 it the Denver-sleep pacer can hold them.
 
@@ -32,7 +35,7 @@ CONFIG = ROOT / "config.json"
 AUDIT = ROOT / "audit.jsonl"
 STOP = ROOT / "STOP"
 IS_WIN = platform.system() == "Windows"
-RELAY = os.environ.get("AURORA_RELAY_URL", "https://phone-relay-pink.vercel.app").rstrip("/")
+RELAY = os.environ.get("AURORA_RELAY_URL", "https://phone-relay-pink.vercel.app/api/v3").rstrip("/")
 
 # ---------- audit / stop ----------
 def audit(event, **kw):
@@ -70,7 +73,7 @@ def enroll(bootstrap_token):
     if cfg.get("device_token"):
         return cfg
     device_id = cfg.get("device_id") or str(uuid.uuid4())
-    out = http_json("/api/devices/enroll", bootstrap_token, {
+    out = http_json("/devices/enroll", bootstrap_token, {
         "device_id": device_id, "display_name": "Aurora PC",
         "model": platform.node(), "manufacturer": "Windows VPS"})
     token = out.get("device_token") or out.get("token")
@@ -229,7 +232,7 @@ def handle(cmd, cfg):
                 "role": "hands only - brain/memory/corrections are server-side in the shared Aurora relay, same as the phones"}
     if t == "pc_screenshot":
         jpg = screenshot_jpeg(a.get("max_w", 1280))
-        http_json(f"/api/device/frame?command_id={cmd['id']}",
+        http_json(f"/device/frame?command_id={cmd['id']}",
                   cfg["device_token"], raw=jpg)
         return {"ok": True, "bytes": len(jpg),
                 "sha256": hashlib.sha256(jpg).hexdigest()[:16]}
@@ -301,7 +304,7 @@ def handle(cmd, cfg):
     return {"ok": False, "error": f"unknown command {t}"}
 
 def poll_once(cfg, wait_ms=15000):
-    out = http_json("/api/device/poll", cfg["device_token"],
+    out = http_json("/device/poll", cfg["device_token"],
                     {"device": "Aurora PC", "model": platform.node(), "kind": "pc",
                      "shared_aurora_brain": True,
                      "wait_ms": wait_ms}, timeout=wait_ms / 1000 + 15)
@@ -316,7 +319,7 @@ def poll_once(cfg, wait_ms=15000):
               error=res.get("error"))
         results.append({"id": cmd["id"], **res})
     if results:
-        http_json("/api/device/results", cfg["device_token"], {"results": results})
+        http_json("/device/results", cfg["device_token"], {"results": results})
     return len(results)
 
 def main():

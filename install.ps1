@@ -22,7 +22,10 @@ if (-not (Test-Path "$Root\agent.py")) {
 }
 if (-not (Test-Path "$Root\.venv\Scripts\python.exe")) {
   python -m venv "$Root\.venv" }
-& "$Root\.venv\Scripts\pip.exe" install -U pip pillow uiautomation
+# pip cannot modify itself in the same command that installs packages
+# (live error Dec 22); upgrade pip alone via python -m pip, then install.
+& "$Root\.venv\Scripts\python.exe" -m pip install -U pip
+& "$Root\.venv\Scripts\python.exe" -m pip install pillow uiautomation
 
 # Enroll once (prompts for bootstrap token, stores device token locked down)
 & "$Root\.venv\Scripts\python.exe" -c "import sys; sys.path.insert(0, r'$Root'); import agent; agent.enroll(__import__('os').environ.get('AURORA_BOOTSTRAP_TOKEN') or input('Paste Aurora relay bootstrap token: ').strip()); print('Enrolled as Aurora PC')"
